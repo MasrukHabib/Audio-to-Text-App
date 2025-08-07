@@ -4,3 +4,6 @@ pyaudio
 vosk
 BanglaSpeech2Text
 requests
+numpy
+opencv-python
+setuptools<81
