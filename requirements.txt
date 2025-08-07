@@ -1,0 +1,6 @@
+streamlit
+streamlit-webrtc
+pyaudio
+vosk
+BanglaSpeech2Text
+requests
