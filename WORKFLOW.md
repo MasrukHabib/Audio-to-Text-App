@@ -14,7 +14,7 @@ speech models that run on your own machine.
 |---|---|---|
 | 0 | Analysis and plan | Done |
 | 1 | Make it work | Done |
-| 2 | Make it reliable | Not started |
+| 2 | Make it reliable | Done |
 | 3 | Add features | Not started |
 | 4 | Final check of the whole product | Not started |
 | 5 | Website and README | Not started |
@@ -57,12 +57,12 @@ Smaller problems:
 
 ### Phase 2: Make it reliable
 
-- [ ] Put both engines behind one `Transcriber` interface, in separate modules.
-- [ ] Load each model only when needed, with one recognizer per session.
-- [ ] Move model names, paths and the Ollama host into config.
-- [ ] Add timeouts, logging and clear error messages.
-- [ ] Add tests for phrase detection and Ollama errors.
-- [ ] Run lint and tests in GitHub Actions.
+- [x] Put both engines behind one `Transcriber` interface, in separate modules.
+- [x] Load each model only when needed, with one recognizer per session.
+- [x] Move model names, paths and the Ollama host into config.
+- [x] Add timeouts, logging and clear error messages.
+- [x] Add tests for phrase detection and Ollama errors.
+- [x] Run lint and tests in GitHub Actions.
 
 ### Phase 3: Add features
 
@@ -96,6 +96,10 @@ Smaller problems:
   | `SayedShaun/bengali-whisper-medium-ct2` | 14.7% | 1.0x real time |
 
   It is already converted for faster-whisper, so PyTorch and BanglaSpeech2Text are no longer needed.
+- **The microphone is drawn only on full page runs.** Browser tests showed recordings that ended
+  right after START. streamlit-webrtc hangs up if it is not drawn for a few script runs, and
+  redrawing it on a timer reloads its frame during the handshake. The transcript therefore
+  refreshes alone and that check is off. Result: 18 of 18 starts work, before it was about half.
 - **The app only listens on localhost.** Streamlit's default is every network address.
 - **Streamlit stays.** FastAPI and a custom frontend only make sense for many simultaneous users.
 

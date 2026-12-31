@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import av
 
 from speech_to_text.audio import BYTES_PER_SECOND, PcmConverter
-from speech_to_text.transcribers import Segment, Transcriber
+from speech_to_text.engines import ModelMissingError, Segment, Transcriber
 
 logger = logging.getLogger(__name__)
 
@@ -112,10 +112,14 @@ class Recorder:
                 if pcm:
                     self._add(transcriber.feed(pcm), transcriber.partial)
             self._add(transcriber.finish(), "")
-        except Exception as error:
+        except ModelMissingError as error:
+            logger.error("%s", error)
+            with self._lock:
+                self._error = str(error)
+        except Exception:
             logger.exception("Transcription stopped")
             with self._lock:
-                self._error = str(error) or type(error).__name__
+                self._error = "Something went wrong during transcription. The log has the details."
         finally:
             with self._lock:
                 self._partial = ""

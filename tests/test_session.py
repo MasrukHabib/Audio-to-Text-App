@@ -3,8 +3,8 @@ import time
 import pytest
 
 from speech_to_text.audio import BYTES_PER_SECOND
+from speech_to_text.engines import ModelMissingError, Segment
 from speech_to_text.session import Recorder
-from speech_to_text.transcribers import Segment
 from tests.helpers import browser_frames
 
 
@@ -74,7 +74,7 @@ def test_second_recording_continues_the_transcript_and_the_clock():
 
 def test_failure_is_reported_and_the_next_recording_works():
     def broken():
-        raise FileNotFoundError("The model is missing")
+        raise ModelMissingError("The model is missing")
 
     recorder = Recorder()
     record(recorder, 0.1, broken)
@@ -92,3 +92,16 @@ def test_stop_and_clear_are_safe_at_any_time():
     recorder.clear()
     assert recorder.snapshot().segments == ()
     assert not recorder.active
+
+
+def test_unexpected_failure_hides_internals_and_keeps_earlier_text():
+    class Failing(FakeTranscriber):
+        def finish(self):
+            raise RuntimeError("secret detail")
+
+    recorder = Recorder()
+    record(recorder, 1)
+    record(recorder, 1, Failing)
+    assert recorder.snapshot().text == "1.0s"
+    assert "went wrong" in recorder.snapshot().error
+    assert "secret" not in recorder.snapshot().error

@@ -4,7 +4,7 @@ import io
 import urllib.request
 import zipfile
 
-from speech_to_text.transcribers import VOSK_MODEL, WHISPER_MODEL, WHISPER_REVISION
+from speech_to_text.config import VOSK_MODEL, WHISPER_MODEL, WHISPER_REVISION
 
 VOSK_URL = f"https://alphacephei.com/vosk/models/{VOSK_MODEL.name}.zip"
 
