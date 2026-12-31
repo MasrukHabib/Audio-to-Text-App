@@ -1,0 +1,11 @@
+.git
+.github
+venv
+models
+data
+website
+tests
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.env

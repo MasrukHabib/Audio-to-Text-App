@@ -15,7 +15,7 @@ speech models that run on your own machine.
 | 0 | Analysis and plan | Done |
 | 1 | Make it work | Done |
 | 2 | Make it reliable | Done |
-| 3 | Add features | Not started |
+| 3 | Add features | Done |
 | 4 | Final check of the whole product | Not started |
 | 5 | Website and README | Not started |
 
@@ -66,11 +66,11 @@ Smaller problems:
 
 ### Phase 3: Add features
 
-- [ ] Audio file upload.
-- [ ] Export to TXT and SRT with timestamps.
-- [ ] Streaming summaries with a choice of model and prompt.
-- [ ] Saved transcript history in SQLite.
-- [ ] Docker setup.
+- [x] Audio file upload.
+- [x] Export to TXT and SRT with timestamps.
+- [x] Streaming summaries with a choice of model and prompt.
+- [x] Saved transcript history in SQLite.
+- [x] Docker setup.
 
 ### Phase 4: Final check
 

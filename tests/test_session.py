@@ -84,12 +84,13 @@ def test_failure_is_reported_and_the_next_recording_works():
     assert recorder.snapshot().text == "1.0s"
 
 
-def test_stop_and_clear_are_safe_at_any_time():
+def test_stop_and_cancel_are_safe_at_any_time():
     recorder = Recorder()
     recorder.stop()
     record(recorder, 0.1)
     recorder.stop()
-    recorder.clear()
+    recorder.cancel()
+    recorder.replace([])
     assert recorder.snapshot().segments == ()
     assert not recorder.active
 
@@ -105,3 +106,62 @@ def test_unexpected_failure_hides_internals_and_keeps_earlier_text():
     assert recorder.snapshot().text == "1.0s"
     assert "went wrong" in recorder.snapshot().error
     assert "secret" not in recorder.snapshot().error
+
+
+class SlowTranscriber(FakeTranscriber):
+    """Returns one segment per step and takes its time."""
+
+    def feed(self, pcm):
+        time.sleep(0.05)
+        return [Segment(0, 1, "step")]
+
+    def finish(self):
+        return [Segment(0, 1, "end")]
+
+
+def test_file_text_appears_while_the_file_is_still_running():
+    recorder = Recorder()
+    recorder.transcribe(SlowTranscriber, b"\0" * BYTES_PER_SECOND * 60)
+    wait_until(lambda: recorder.snapshot().text)
+    assert recorder.active
+    assert 0 < recorder.snapshot().waiting < 60
+    wait_until(lambda: not recorder.active)
+    assert recorder.snapshot().waiting == 0
+    assert recorder.snapshot().text.endswith("step end")
+
+
+def test_cancel_drops_the_rest_but_keeps_finished_text():
+    recorder = Recorder()
+    recorder.transcribe(SlowTranscriber, b"\0" * BYTES_PER_SECOND * 600)
+    wait_until(lambda: recorder.snapshot().text)
+    recorder.cancel()
+    wait_until(lambda: not recorder.active, timeout=1)
+    assert recorder.snapshot().text.startswith("step")
+    assert not recorder.snapshot().text.endswith("end")
+    assert recorder.snapshot().waiting == 0
+
+
+def test_starting_again_at_once_keeps_the_order():
+    recorder = Recorder()
+    recorder.transcribe(SlowTranscriber, b"\0" * BYTES_PER_SECOND * 4)
+    record(recorder, 1)
+    assert recorder.snapshot().text == "step step end 1.0s"
+    assert recorder.snapshot().waiting == 0
+
+
+def test_error_while_recording_shows_at_once():
+    def broken():
+        raise ModelMissingError("The model is missing")
+
+    recorder = Recorder()
+    recorder.start(broken)  # Not stopped: the user is still speaking.
+    wait_until(lambda: recorder.snapshot().error == "The model is missing")
+    recorder.stop()
+    wait_until(lambda: not recorder.active)
+
+
+def test_recording_after_an_opened_transcript_continues_its_clock():
+    recorder = Recorder()
+    recorder.replace([Segment(0, 100, "old")])
+    record(recorder, 1)
+    assert [segment.start for segment in recorder.snapshot().segments] == [0, 100]
