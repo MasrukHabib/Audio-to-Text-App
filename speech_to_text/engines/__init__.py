@@ -4,7 +4,7 @@ import logging
 import threading
 import time
 
-from speech_to_text.engines import vosk_engine, whisper_engine
+from speech_to_text.engines import vosk_engine, zipformer_engine
 from speech_to_text.engines.base import ModelMissingError, Segment, Transcriber
 
 __all__ = [
@@ -31,7 +31,7 @@ def load_transcriber(language: str) -> Transcriber:
     model = _load_model(language)
     if language == "en":
         return vosk_engine.VoskTranscriber(model)
-    return whisper_engine.WhisperTranscriber(model, language)
+    return zipformer_engine.ZipformerTranscriber(model)
 
 
 def preload(language: str) -> None:
@@ -50,7 +50,7 @@ def preload(language: str) -> None:
 def _load_model(language: str):
     if language not in LANGUAGES.values():
         raise ValueError(f"Unknown language: {language}")
-    engine = vosk_engine if language == "en" else whisper_engine
+    engine = vosk_engine if language == "en" else zipformer_engine
     with _loading:  # Two users starting at once must not load the same model twice.
         started = time.monotonic()
         model = engine.load_model()

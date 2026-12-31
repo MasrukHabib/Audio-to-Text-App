@@ -3,9 +3,11 @@
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 
+from speech_to_text import config
 from speech_to_text.audio import SAMPLE_RATE
 
 WINDOW = 512  # Samples per decision (32 ms). Silero VAD is trained on this size.
@@ -13,35 +15,40 @@ _CONTEXT = 64  # Samples of the last window that Silero sees again.
 _SECONDS = WINDOW / SAMPLE_RATE
 
 
-class SileroDetector:
-    """Gives the probability that a window holds speech, for one audio stream.
+@lru_cache(maxsize=1)
+def _load_silero():
+    import onnxruntime
 
-    faster-whisper ships the Silero model but only offers it for whole files. This
-    keeps the model's memory between calls, so it works on live audio.
-    """
+    options = onnxruntime.SessionOptions()
+    options.intra_op_num_threads = 1  # The model is tiny. More threads make it slower.
+    return onnxruntime.InferenceSession(
+        str(config.VAD_MODEL), options, providers=["CPUExecutionProvider"]
+    )
+
+
+class SileroDetector:
+    """Gives the probability that a window holds speech, for one audio stream."""
 
     def __init__(self) -> None:
-        from faster_whisper.vad import get_vad_model
-
-        self._session = get_vad_model().session
-        self._h = np.zeros((1, 1, 128), dtype=np.float32)
-        self._c = np.zeros((1, 1, 128), dtype=np.float32)
+        self._session = _load_silero()
+        self._state = np.zeros((2, 1, 128), dtype=np.float32)
         self._context = np.zeros(_CONTEXT, dtype=np.float32)
 
     def __call__(self, window: np.ndarray) -> float:
-        batch = np.concatenate([self._context, window])[np.newaxis]
-        output, self._h, self._c = self._session.run(
-            None, {"input": batch, "h": self._h, "c": self._c}
+        audio = np.concatenate([self._context, window])[np.newaxis]
+        rate = np.array(SAMPLE_RATE, dtype=np.int64)
+        output, self._state = self._session.run(
+            None, {"input": audio, "state": self._state, "sr": rate}
         )
         self._context = window[-_CONTEXT:]
-        return float(np.ravel(output)[0])
+        return float(output[0, 0])
 
 
 @dataclass(frozen=True)
 class Phrase:
     start: float  # Seconds from the start of the stream.
     end: float
-    samples: np.ndarray  # float32 in [-1, 1], as Whisper expects.
+    samples: np.ndarray  # float32 in [-1, 1]
 
 
 class PhraseSegmenter:
@@ -54,14 +61,14 @@ class PhraseSegmenter:
         pause: float = 0.6,
         padding: float = 0.3,
         min_speech: float = 0.2,
-        soft_limit: float = 12.0,
-        hard_limit: float = 25.0,
+        soft_limit: float = 10.0,
+        hard_limit: float = 18.0,
     ) -> None:
         self._probability = speech_probability
         self._pause = pause
         self._min_speech = min_speech
         self._soft_limit = soft_limit  # From here on, a short pause is enough.
-        self._hard_limit = hard_limit  # Whisper sees at most 30 seconds at once.
+        self._hard_limit = hard_limit  # The Bengali model was trained on up to 20 seconds.
         self._before: deque[np.ndarray] = deque(maxlen=round(padding / _SECONDS))
         self._rest = b""
         self._windows: list[np.ndarray] = []
@@ -70,8 +77,9 @@ class PhraseSegmenter:
         self._silence = 0
 
     @property
-    def speaking(self) -> bool:
-        return bool(self._windows)
+    def current(self) -> np.ndarray | None:
+        """The phrase that is still being spoken, up to now."""
+        return np.concatenate(self._windows) if self._windows else None
 
     def feed(self, pcm: bytes) -> list[Phrase]:
         data = self._rest + pcm

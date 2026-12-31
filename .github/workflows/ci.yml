@@ -34,21 +34,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -t app .
-      - name: The app starts, and transcribes real speech
+      - name: The app starts, and both models transcribe real speech
         run: |
-          docker run -d --name app -p 8501:8501 app sh -c \
-            "python download_models.py en && exec streamlit run app.py --server.address=0.0.0.0"
-          timeout 180 sh -c 'until curl -fs localhost:8501/_stcore/health; do sleep 2; done'
-          curl -fsSL -o speech.wav https://raw.githubusercontent.com/alphacep/vosk-api/master/python/example/test.wav
-          docker cp speech.wav app:/tmp/speech.wav
-          docker exec app python -c "
-          from speech_to_text.audio import decode_file
-          from speech_to_text.engines import load_transcriber
-          transcriber = load_transcriber('en')
-          segments = transcriber.feed(decode_file('/tmp/speech.wav')) + transcriber.finish()
-          text = ' '.join(segment.text for segment in segments)
-          print(text)
-          assert 'zero' in text
-          "
+          docker run -d --name app -p 8501:8501 app
+          timeout 240 sh -c 'until curl -fs localhost:8501/_stcore/health; do sleep 2; done'
+          docker cp website app:/app/website
+          docker cp tests app:/app/tests
+          docker exec app pip install --user -q pytest
+          docker exec app python -m pytest -q -rs tests/test_real_speech.py | tee result.txt
+          grep -q "2 passed" result.txt
       - if: always()
         run: docker logs app

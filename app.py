@@ -17,7 +17,7 @@ logging.basicConfig(
 )
 
 # These log every network address and audio frame.
-for noisy in ("streamlit_webrtc", "aioice", "faster_whisper"):
+for noisy in ("streamlit_webrtc", "aioice"):
     logging.getLogger(noisy).setLevel(logging.ERROR)
 
 LANGUAGE_NAMES = {code: name for name, code in LANGUAGES.items()}

@@ -3,8 +3,7 @@ streamlit-webrtc==0.79.1
 aiortc==1.18.1
 av==19.1.0
 vosk==0.3.45
-faster-whisper==1.2.1
-ctranslate2==4.9.5
+sherpa-onnx==2.0.4
 onnxruntime==1.32.0
 numpy==2.6.0
 requests==2.34.2

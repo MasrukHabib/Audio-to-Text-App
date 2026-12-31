@@ -85,17 +85,21 @@ Smaller problems:
 
 ## Decisions
 
-- **Vosk for English.** It streams, so text appears while you speak.
-- **Whisper for Bengali.** It is more accurate on whole phrases, so text appears after each pause.
-- **A new Bengali model.** The old `base` model lists a 46% word error rate. Two replacements were
-  measured on this project's own pipeline (6 clips from FLEURS, 72 s of speech, CPU only):
+- **Vosk for English.** It streams, so text appears while you speak. Its small model made 21.5%
+  word errors on 12 FLEURS clips, partly because it writes numbers as words.
+- **Zipformer for Bengali.** The old Whisper `base` model lists a 46% word error rate. Two
+  replacements were measured on 24 clips from SUBAK.KO (254 seconds, CPU only), a dataset that
+  neither model lists as training data:
 
-  | Model | Word error rate | Speed |
-  |---|---|---|
-  | `OmiKhan/bangla-asr-whisper-medium-live-ct2` (chosen) | 10.1% | 1.5x real time |
-  | `SayedShaun/bengali-whisper-medium-ct2` | 14.7% | 1.0x real time |
+  | Model | Word errors | Speed | Download |
+  |---|---|---|---|
+  | `OmiKhan/bangla-asr-whisper-medium-live-ct2` | 111 of 500 (22.2%) | 1.4x real time | 860 MB |
+  | `SayedShaun/bangla-zipformer-onnx`, int8 (chosen) | 102 of 500 (20.4%) | 32x real time | 71 MB |
 
-  It is already converted for faster-whisper, so PyTorch and BanglaSpeech2Text are no longer needed.
+  Phase 1 first used the Whisper model. Its text came seconds after each pause. Zipformer is fast
+  enough to transcribe a phrase again and again while it is spoken, so Bengali text is live too.
+  On FLEURS it scores far better (3.8%), but it was trained on most of that dataset, so that
+  number does not count. 24 clips are a small sample: read this as "about equal, but much faster".
 - **The microphone is drawn only on full page runs.** Browser tests showed recordings that ended
   right after START. streamlit-webrtc hangs up if it is not drawn for a few script runs, and
   redrawing it on a timer reloads its frame during the handshake. The transcript therefore

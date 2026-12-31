@@ -41,10 +41,10 @@ def test_silence_and_clicks_give_nothing():
     assert split(pcm((3, False), (0.05, True), (3, False))) == []
 
 
-def test_speech_without_pauses_is_cut_before_whispers_limit():
+def test_speech_without_pauses_is_cut_before_the_models_limit():
     phrases = split(pcm((60, True)))
     assert len(phrases) >= 2
-    assert all(phrase.end - phrase.start < 30 for phrase in phrases)
+    assert all(phrase.end - phrase.start < 20 for phrase in phrases)
     assert sum(len(phrase.samples) for phrase in phrases) == pytest.approx(
         60 * SAMPLE_RATE, abs=512
     )
