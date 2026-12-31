@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio to Text: speech to text in English and Bengali</title>
+<meta name="description" content="Speak and read it as text, in English or Bengali. Try it in your browser. Your voice stays on your device.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+
+<header>
+  <a class="name" href="#top">Audio to Text</a>
+  <nav>
+    <a href="#app">The app</a>
+    <a href="#how">How it works</a>
+    <a href="#install">Install</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="intro">
+    <h1>Speak, and read what you said.</h1>
+    <p lang="bn" class="bangla">কথা বলুন, লেখা দেখুন।</p>
+    <p>Speech to text in English and Bengali. Try it here: the model runs in your browser, so your voice stays on this device.</p>
+  </section>
+
+  <section class="demo" aria-label="Try it">
+    <div class="controls">
+      <fieldset id="language">
+        <legend class="hidden">Language</legend>
+        <label><input type="radio" name="language" value="en" checked><span>English</span></label>
+        <label><input type="radio" name="language" value="bn"><span lang="bn">বাংলা</span></label>
+      </fieldset>
+      <button id="record" class="record"><span class="dot" aria-hidden="true"></span><span id="record-label">Start speaking</span></button>
+      <div class="other">
+        <button id="sample">Play a sample</button>
+        <button id="file">Open an audio file</button>
+        <input id="file-input" type="file" accept="audio/*,video/*" hidden>
+      </div>
+    </div>
+
+    <div class="paper">
+      <p id="text" aria-live="polite"><span id="final"></span> <span id="partial"></span></p>
+      <p id="empty">Your text appears here.</p>
+    </div>
+
+    <div class="footer">
+      <div class="status">
+        <progress id="progress" max="1" value="0" hidden></progress>
+        <meter id="level" min="0" max="1" value="0" hidden aria-label="Microphone level"></meter>
+        <p id="status" role="status"></p>
+      </div>
+      <div class="actions">
+        <button id="copy" disabled>Copy</button>
+        <button id="save" disabled>Save as text</button>
+        <button id="clear" disabled>Clear</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="app">
+    <h2>The app does more</h2>
+    <p>This page is a taste. The app runs on your computer and works without internet once it is set up.</p>
+    <img src="screenshot.png" width="1280" height="860" alt="The app with a Bengali transcript, buttons to save and export it, and saved transcripts at the side." loading="lazy">
+    <div class="scroll">
+      <table>
+        <thead><tr><th scope="col"></th><th scope="col">This page</th><th scope="col">The app</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Speak and get text</th><td>Yes</td><td>Yes</td></tr>
+          <tr><th scope="row">Text while you speak</th><td>Bengali</td><td>English and Bengali</td></tr>
+          <tr><th scope="row">Audio and video files</th><td>Yes</td><td>Yes, with progress and cancel</td></tr>
+          <tr><th scope="row">Subtitles (SRT)</th><td>No</td><td>Yes</td></tr>
+          <tr><th scope="row">Saved transcripts</th><td>No</td><td>Yes</td></tr>
+          <tr><th scope="row">Summaries by a local AI model</th><td>No</td><td>Yes, with Ollama</td></tr>
+          <tr><th scope="row">Works offline</th><td>No</td><td>Yes</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <ol>
+      <li><strong>Listen.</strong> Sound from the microphone is converted to 16,000 samples per second, the format speech models expect.</li>
+      <li><strong>Find the phrases.</strong> A small model tells speech from silence. A phrase ends when you pause.</li>
+      <li><strong>Write.</strong> A speech model turns the phrase into text. Pale text can still change until you pause.</li>
+    </ol>
+    <p>No speech model is perfect. On Bengali recordings it had not heard before, the Bengali model got about one word in five wrong, some of it only spelling. Clear speech and a quiet room help most.</p>
+  </section>
+
+  <section id="install">
+    <h2>Install the app</h2>
+    <p>You need <a href="https://www.python.org/downloads/">Python 3.12 or 3.13</a> and <a href="https://git-scm.com/downloads">Git</a>. The models are about 120 MB.</p>
+    <div class="code">
+      <div class="tabs" role="tablist" aria-label="Your system">
+        <button role="tab" id="tab-windows" aria-controls="commands" aria-selected="true">Windows</button>
+        <button role="tab" id="tab-unix" aria-controls="commands" aria-selected="false" tabindex="-1">macOS, Linux</button>
+        <button role="tab" id="tab-docker" aria-controls="commands" aria-selected="false" tabindex="-1">Docker</button>
+      </div>
+      <button id="copy-commands">Copy</button>
+      <pre id="commands" role="tabpanel" aria-labelledby="tab-windows" tabindex="0"></pre>
+    </div>
+    <p>Then open <code>http://localhost:8501</code> and press START. The <a href="https://github.com/MasrukHabib/Audio-to-Text-App">project page</a> has the full guide.</p>
+  </section>
+</main>
+
+<footer>
+  <p>Speech models: <a href="https://huggingface.co/SayedShaun/bangla-zipformer-onnx">Bangla Zipformer</a> by Sayed Shaun (CC BY-SA 4.0), <a href="https://huggingface.co/onnx-community/whisper-tiny.en">Whisper tiny</a> by OpenAI (Apache 2.0) and <a href="https://huggingface.co/onnx-community/silero-vad">Silero VAD</a> (MIT). Samples: <a href="https://huggingface.co/datasets/google/fleurs">FLEURS</a> by Google (CC BY 4.0). Font: Hind Siliguri (OFL).</p>
+</footer>
+
+</body>
+</html>

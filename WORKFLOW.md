@@ -16,8 +16,8 @@ speech models that run on your own machine.
 | 1 | Make it work | Done |
 | 2 | Make it reliable | Done |
 | 3 | Add features | Done |
-| 4 | Final check of the whole product | Not started |
-| 5 | Website and README | Not started |
+| 4 | Final check of the whole product | Done |
+| 5 | Website and README | Done |
 
 ## Analysis: what was broken
 
@@ -74,14 +74,14 @@ Smaller problems:
 
 ### Phase 4: Final check
 
-- [ ] Run the full test suite.
-- [ ] Run the real app in a browser with real speech, in both languages.
-- [ ] Fix whatever that finds.
+- [x] Run the full test suite.
+- [x] Run the real app in a browser with real speech, in both languages.
+- [x] Fix whatever that finds.
 
 ### Phase 5: Website and README
 
-- [ ] A website where people can try speech-to-text.
-- [ ] A README that is easy to follow for someone new.
+- [x] A website where people can try speech-to-text.
+- [x] A README that is easy to follow for someone new.
 
 ## Decisions
 
@@ -106,6 +106,20 @@ Smaller problems:
   refreshes alone and that check is off. Result: 18 of 18 starts work, before it was about half.
 - **The app only listens on localhost.** Streamlit's default is every network address.
 - **Streamlit stays.** FastAPI and a custom frontend only make sense for many simultaneous users.
+
+- **The website has no server.** The same Bengali model and Whisper tiny (English) run in the
+  visitor's browser. A Whisper model for Bengali was tried first and crashed the tab at about
+  1.3 GB of memory. On 8 clips, the website's own Zipformer code gives exactly the same text as
+  the official sherpa-onnx library.
+
+## Known limits
+
+- About one Bengali word in five is wrong on speech the model has not heard before.
+- The small English model writes no punctuation and writes numbers as words.
+- Saved transcripts are shared by everyone who can open the app. It has no user accounts.
+- Browser tests used recorded speech as a fake microphone, in Chrome on Windows. Other browsers
+  and real rooms are not tested yet.
+- Summaries were tested against a stand-in for Ollama, not with a real model.
 
 ## How each phase is delivered
 
