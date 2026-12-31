@@ -1,125 +1,81 @@
+from functools import partial
+
 import streamlit as st
-from streamlit_webrtc import webrtc_streamer, WebRtcMode, AudioProcessorBase
+from streamlit_webrtc import AudioProcessorBase, WebRtcMode, webrtc_streamer
 
-import queue
-import time
-
-from utils.audio_processing import transcribe_audio_chunk_en, transcribe_audio_chunk_bn
+from speech_to_text.session import Recorder
+from speech_to_text.transcribers import LANGUAGES, load_transcriber
 from utils.ollama_integration import process_with_deepseek
 
-st.set_page_config(layout="wide")
-
-st.title("️ Real-Time Audio to Text with Local Models")
-
-st.sidebar.header("Configuration")
-language = st.sidebar.selectbox("Select Language", ["English", "Bengali"])
-run_llm = st.sidebar.checkbox("Process with Deepseek (Ollama)", value=False)
+STATUS = {
+    "loading": "Loading the speech model. You can already speak.",
+    "listening": "🎤 Listening…",
+    "finishing": "Finishing the last words…",
+}
 
 
-# A queue to hold the transcribed text
-text_queue = queue.Queue()
+class MicrophoneProcessor(AudioProcessorBase):
+    """Hands audio to the recorder. Runs outside Streamlit, so it must not use `st`."""
 
-class AudioProcessor(AudioProcessorBase):
-    def __init__(self):
-        self.last_transcription_time = time.time()
-        self.audio_buffer = b""
-        self.frame_count = 0
-        self.total_bytes_received = 0
+    def __init__(self, recorder: Recorder, language: str) -> None:
+        self._recorder = recorder
+        recorder.start(partial(load_transcriber, language))
 
-    def recv_queued(self, frames):
-        # Process accumulated audio frames
-        print(f"recv_queued called with {len(frames)} frames")
-        
+    async def recv_queued(self, frames):
         for frame in frames:
-            self.frame_count += 1
-            
-            # Debug frame properties
-            audio_array = frame.to_ndarray()
-            print(f"Frame {self.frame_count}: shape={audio_array.shape}, dtype={audio_array.dtype}, sample_rate={frame.sample_rate}")
-            
-            # Flatten 2D array to 1D if needed (WebRTC gives us (1, 1920) shape)
-            if audio_array.ndim > 1:
-                audio_array = audio_array.flatten()
-            
-            # Convert frame to bytes and add to buffer
-            audio_data = audio_array.tobytes()
-            self.audio_buffer += audio_data
-            self.total_bytes_received += len(audio_data)
-            
-            print(f"Frame {self.frame_count}, Added {len(audio_data)} bytes, Total buffer: {len(self.audio_buffer)} bytes")
-            
-        # Process when we have enough data (reduced threshold)
-        if len(self.audio_buffer) >= 3840:  # Process each frame
-            try:
-                print(f"Processing audio buffer of {len(self.audio_buffer)} bytes for language: {language}")
-                
-                if language == "English":
-                    text = transcribe_audio_chunk_en(self.audio_buffer)
-                    print(f"English transcription result: '{text}'")
-                    if text and text.strip():
-                        text_queue.put(f"[EN] {text.strip()}")
-                elif language == "Bengali":
-                    text = transcribe_audio_chunk_bn(self.audio_buffer)
-                    print(f"Bengali transcription result: '{text}'")
-                    if text and text.strip():
-                        text_queue.put(f"[BN] {text.strip()}")
-                        
-            except Exception as e:
-                print(f"Transcription error: {e}")
-                text_queue.put(f"ERROR: {str(e)}")
-            
-            # Clear buffer after processing
-            self.audio_buffer = b""
-
+            self._recorder.push(frame)
         return frames
 
-webrtc_ctx = webrtc_streamer(
-    key="audio-streaming",
-    mode=WebRtcMode.SENDONLY,
-    audio_processor_factory=AudioProcessor,
-    media_stream_constraints={"video": False, "audio": True},
-    rtc_configuration={
-        "iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]
-    }
+    def on_ended(self) -> None:
+        self._recorder.stop()
+
+
+st.set_page_config(page_title="Audio to Text", page_icon="🎙️", layout="wide")
+st.title("🎙️ Real-Time Audio to Text")
+
+# The recorder lives in the session, as the rest of this script runs again on every click.
+recorder: Recorder = st.session_state.setdefault("recorder", Recorder())
+
+language = st.sidebar.selectbox(
+    "Language", list(LANGUAGES), disabled=recorder.active, help="Stop recording to change this."
 )
 
-st.header("Live Transcription")
-transcription_placeholder = st.empty()
-debug_placeholder = st.empty()
-full_transcription = ""
+webrtc_streamer(
+    key="microphone",
+    mode=WebRtcMode.SENDONLY,
+    audio_processor_factory=partial(MicrophoneProcessor, recorder, LANGUAGES[language]),
+    media_stream_constraints={"video": False, "audio": True},
+    rtc_configuration={"iceServers": []},
+)
 
-if webrtc_ctx.state.playing:
-    st.info("🎤 Recording... Speak into your microphone.")
-    st.success(f"WebRTC State: {webrtc_ctx.state}")
-    
-    # Check for new transcriptions without blocking
-    try:
-        queue_size = text_queue.qsize()
-        debug_placeholder.text(f"Queue size: {queue_size} | WebRTC Playing: {webrtc_ctx.state.playing}")
-        
-        while not text_queue.empty():
-            text = text_queue.get_nowait()
-            full_transcription += " " + text
-        
-        if full_transcription:
-            transcription_placeholder.markdown(f"**Transcription:** {full_transcription}")
+was_active = recorder.active
+
+
+@st.fragment(run_every=0.3 if was_active else None)
+def show_transcript() -> None:
+    now = recorder.snapshot()
+    if now.error:
+        st.error(now.error)
+    elif now.status in STATUS:
+        st.info(STATUS[now.status])
+    with st.container(border=True, height=300):
+        if now.text or now.partial:
+            st.text(now.text)
+            st.caption(now.partial)
         else:
-            transcription_placeholder.markdown("*Listening for speech...*")
-            
-    except queue.Empty:
-        pass
-        
-    # Auto-refresh every 0.1 seconds
-    time.sleep(0.1)
-    st.rerun()
-else:
-    st.info("Click 'Start' to begin transcription.")
-    debug_placeholder.text(f"Not recording | WebRTC State: {webrtc_ctx.state}")
-    if full_transcription:
-        transcription_placeholder.markdown(f"**Final Transcription:** {full_transcription}")
+            st.caption("Press START and speak. Your text appears here.")
+    if was_active and now.status == "idle":
+        st.rerun()  # The recording is over, so turn the buttons below back on.
 
-if st.button("Process with Deepseek") and full_transcription and run_llm:
-    with st.spinner("Deepseek is thinking..."):
-        llm_response = process_with_deepseek(full_transcription)
-        st.subheader("Deepseek Response:")
-        st.write(llm_response)
+
+st.header("Transcript")
+show_transcript()
+
+text = recorder.snapshot().text
+left, right = st.columns(2)
+if left.button("Clear", disabled=was_active or not text):
+    recorder.clear()
+    st.rerun()
+if right.button("Summarize with Ollama", disabled=was_active or not text):
+    with st.spinner("Summarizing…"):
+        st.write(process_with_deepseek(text))

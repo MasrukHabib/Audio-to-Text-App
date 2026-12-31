@@ -1,5 +1,7 @@
-import requests
 import json
+
+import requests
+
 
 def process_with_deepseek(text: str, ollama_host: str = "http://localhost:11434"):
     """
@@ -19,7 +21,7 @@ def process_with_deepseek(text: str, ollama_host: str = "http://localhost:11434"
         summary = ""
         for line in response.iter_lines():
             if line:
-                decoded_line = json.loads(line.decode('utf-8'))
+                decoded_line = json.loads(line.decode("utf-8"))
                 summary += decoded_line.get("response", "")
         return summary
 

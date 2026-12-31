@@ -13,7 +13,7 @@ speech models that run on your own machine.
 | Phase | Goal | Status |
 |---|---|---|
 | 0 | Analysis and plan | Done |
-| 1 | Make it work | Not started |
+| 1 | Make it work | Done |
 | 2 | Make it reliable | Not started |
 | 3 | Add features | Not started |
 | 4 | Final check of the whole product | Not started |
@@ -47,13 +47,13 @@ Smaller problems:
 
 ### Phase 1: Make it work
 
-- [ ] Make the audio callback `async`; it only queues audio, and a worker thread transcribes.
-- [ ] Convert audio once, to 16 kHz mono, with `av.AudioResampler`.
-- [ ] Keep the queue and transcript in `st.session_state`.
-- [ ] Show partial text live, but save only final text.
-- [ ] For Bengali, detect pauses and transcribe whole phrases.
-- [ ] Fix and pin the requirements, target Python 3.12, and write the setup steps.
-- [ ] Add tests for resampling and for partial/final handling.
+- [x] Make the audio callback `async`; it only queues audio, and a worker thread transcribes.
+- [x] Convert audio once, to 16 kHz mono, with `av.AudioResampler`.
+- [x] Keep the queue and transcript in `st.session_state`.
+- [x] Show partial text live, but save only final text.
+- [x] For Bengali, detect pauses and transcribe whole phrases.
+- [x] Fix and pin the requirements, target Python 3.12, and write the setup steps.
+- [x] Add tests for resampling and for partial/final handling.
 
 ### Phase 2: Make it reliable
 
@@ -87,6 +87,16 @@ Smaller problems:
 
 - **Vosk for English.** It streams, so text appears while you speak.
 - **Whisper for Bengali.** It is more accurate on whole phrases, so text appears after each pause.
+- **A new Bengali model.** The old `base` model lists a 46% word error rate. Two replacements were
+  measured on this project's own pipeline (6 clips from FLEURS, 72 s of speech, CPU only):
+
+  | Model | Word error rate | Speed |
+  |---|---|---|
+  | `OmiKhan/bangla-asr-whisper-medium-live-ct2` (chosen) | 10.1% | 1.5x real time |
+  | `SayedShaun/bengali-whisper-medium-ct2` | 14.7% | 1.0x real time |
+
+  It is already converted for faster-whisper, so PyTorch and BanglaSpeech2Text are no longer needed.
+- **The app only listens on localhost.** Streamlit's default is every network address.
 - **Streamlit stays.** FastAPI and a custom frontend only make sense for many simultaneous users.
 
 ## How each phase is delivered
